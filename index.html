@@ -1,0 +1,346 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Suivi d'entretien</title>
+  <style>
+    :root {
+      --bg: #f1f5f9;
+      --card: #ffffff;
+      --text: #0f172a;
+      --muted: #64748b;
+      --border: #e2e8f0;
+      --ok: #16a34a;
+      --warn: #d97706;
+      --bad: #dc2626;
+      --accent: #0f172a;
+    }
+    * { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+    body {
+      margin: 0;
+      font-family: system-ui, -apple-system, Roboto, sans-serif;
+      background: var(--bg);
+      color: var(--text);
+      padding: 12px 12px 92px;
+    }
+    .wrap { max-width: 680px; margin: 0 auto; }
+    .card {
+      background: var(--card);
+      border: 1px solid var(--border);
+      border-radius: 16px;
+      padding: 14px;
+      margin-bottom: 12px;
+    }
+    h1 { font-size: 20px; margin: 0 0 2px; }
+    .muted { color: var(--muted); font-size: 13px; }
+    .kpis {
+      display: grid;
+      grid-template-columns: repeat(3, 1fr);
+      gap: 8px;
+      margin-top: 12px;
+    }
+    .kpi {
+      border: 1px solid var(--border);
+      border-radius: 12px;
+      padding: 10px;
+      background: #f8fafc;
+    }
+    .kpi .val { font-size: 18px; font-weight: 800; margin-top: 2px; }
+    .row { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; }
+    input, select, button, textarea {
+      border-radius: 10px;
+      border: 1px solid var(--border);
+      padding: 10px 11px;
+      font-size: 14.5px;
+      background: #fff;
+      color: var(--text);
+      font-family: inherit;
+    }
+    input.grow { flex: 1; min-width: 150px; }
+    button {
+      background: var(--accent);
+      color: #fff;
+      border-color: var(--accent);
+      font-weight: 700;
+      cursor: pointer;
+    }
+    button.ghost { background: #fff; color: var(--text); border-color: var(--border); }
+    button.ok { background: #f0fdf4; color: var(--ok); border-color: #bbf7d0; }
+    button.danger { background: #fef2f2; color: var(--bad); border-color: #fecaca; }
+    .filters { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 10px; }
+    .chip {
+      padding: 6px 11px;
+      border-radius: 999px;
+      font-size: 13px;
+      font-weight: 600;
+      background: #fff;
+      color: var(--text);
+      border: 1px solid var(--border);
+    }
+    .chip.active { background: var(--accent); color: #fff; border-color: var(--accent); }
+    .item {
+      border: 1px solid var(--border);
+      border-radius: 14px;
+      padding: 12px;
+      margin-bottom: 10px;
+      background: #fff;
+    }
+    .item:last-child { margin-bottom: 0; }
+    .item-top { display: flex; justify-content: space-between; gap: 8px; align-items: flex-start; }
+    .title { font-weight: 700; font-size: 15.5px; }
+    .badge {
+      font-size: 12px;
+      font-weight: 700;
+      padding: 4px 9px;
+      border-radius: 999px;
+      white-space: nowrap;
+    }
+    .b-ok { background: #dcfce7; color: #14532d; }
+    .b-warn { background: #fef3c7; color: #78350f; }
+    .b-bad { background: #fee2e2; color: #7f1d1d; }
+    .meta { font-size: 12.5px; color: var(--muted); margin-top: 6px; }
+    .actions { display: flex; gap: 8px; margin-top: 10px; flex-wrap: wrap; }
+    .actions button { padding: 8px 11px; font-size: 13px; }
+    .sticky {
+      position: fixed; left: 0; right: 0; bottom: 0;
+      background: rgba(15, 23, 42, 0.96);
+      padding: 10px 12px;
+      backdrop-filter: blur(8px);
+    }
+    .sticky-in { max-width: 680px; margin: 0 auto; display: flex; gap: 8px; }
+    .sticky-in button { flex: 1; }
+    .toast { color: #bbf7d0; font-size: 12.5px; text-align: center; margin-top: 5px; min-height: 16px; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="card">
+      <h1>Suivi d'entretien</h1>
+      <div class="muted">Rappels maison, auto et matériel — sauvegarde locale</div>
+      <div class="kpis">
+        <div class="kpi">
+          <div class="muted">En retard</div>
+          <div id="kpiLate" class="val" style="color:var(--bad)">0</div>
+        </div>
+        <div class="kpi">
+          <div class="muted">Bientôt (≤15j)</div>
+          <div id="kpiSoon" class="val" style="color:var(--warn)">0</div>
+        </div>
+        <div class="kpi">
+          <div class="muted">À jour</div>
+          <div id="kpiOk" class="val" style="color:var(--ok)">0</div>
+        </div>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="margin-bottom:8px;">
+        <input id="name" class="grow" type="text" placeholder="Ex. Filtre hotte, détartrage cafetière...">
+        <select id="cat">
+          <option value="Maison">Maison</option>
+          <option value="Auto">Auto</option>
+          <option value="Tech">Tech</option>
+        </select>
+        <input id="months" type="number" min="1" max="120" value="6" style="width:86px;" title="Fréquence en mois">
+        <span class="muted">mois</span>
+      </div>
+      <div class="row">
+        <input id="note" class="grow" type="text" placeholder="Note / référence (optionnel)">
+        <button id="addBtn" type="button">+ Ajouter</button>
+      </div>
+    </div>
+
+    <div class="card">
+      <div class="filters" id="filters"></div>
+      <div id="list"></div>
+    </div>
+
+    <div class="card">
+      <div class="row" style="justify-content:space-between; margin-bottom:6px;">
+        <strong>Dernières validations</strong>
+        <button id="clearLogBtn" class="ghost" type="button" style="padding:6px 10px; font-size:12.5px;">Effacer journal</button>
+      </div>
+      <div id="log" class="muted">Aucune validation enregistrée.</div>
+    </div>
+  </div>
+
+  <div class="sticky">
+    <div class="sticky-in">
+      <button id="copyBtn" type="button">Copier état</button>
+      <button id="exportBtn" class="ghost" type="button">Export JSON</button>
+      <button id="importBtn" class="ghost" type="button">Import</button>
+    </div>
+    <div id="toast" class="toast"></div>
+  </div>
+  <input id="fileInput" type="file" accept="application/json" style="display:none">
+
+  <script>
+    const KEY = "suivi_entretien_v1";
+    const DAY_MS = 86400000;
+    const todayISO = () => new Date().toISOString().slice(0, 10);
+
+    const DEFAULTS = {
+      filter: "all",
+      log: [],
+      items: [
+        { id: "1", name: "Filtres VMC / climatisation", cat: "Maison", months: 6, lastDone: "2026-05-01", note: "Aspirer ou remplacer" },
+        { id: "2", name: "Détartrage bouilloire / cafetière", cat: "Maison", months: 2, lastDone: "2026-11-10", note: "Vinaigre ou produit dédié" },
+        { id: "3", name: "Pression & usure pneus", cat: "Auto", months: 3, lastDone: "2026-08-15", note: "Inclure roue de secours" },
+        { id: "4", name: "Sauvegarde / nettoyage téléphone & PC", cat: "Tech", months: 1, lastDone: "2026-12-20", note: "Vérifier espace libre" }
+      ]
+    };
+
+    let state = JSON.parse(localStorage.getItem(KEY) || "null") || DEFAULTS;
+    const el = (id) => document.getElementById(id);
+    const toast = (msg) => { el("toast").textContent = msg; setTimeout(() => { if (el("toast").textContent === msg) el("toast").textContent = ""; }, 2400); };
+
+    function save() {
+      localStorage.setItem(KEY, JSON.stringify(state));
+      render();
+    }
+
+    function addMonths(isoDate, months) {
+      const d = new Date(isoDate + "T12:00:00");
+      d.setMonth(d.getMonth() + Number(months || 1));
+      return d;
+    }
+
+    function getStatus(item) {
+      const due = addMonths(item.lastDone || todayISO(), item.months);
+      const now = new Date(todayISO() + "T12:00:00");
+      const diffDays = Math.round((due - now) / DAY_MS);
+      if (diffDays < 0) return { code: "late", label: `En retard (${Math.abs(diffDays)} j)`, cls: "b-bad", diffDays, due };
+      if (diffDays <= 15) return { code: "soon", label: diffDays === 0 ? "Aujourd'hui" : `Dans ${diffDays} j`, cls: "b-warn", diffDays, due };
+      return { code: "ok", label: `Dans ${diffDays} j`, cls: "b-ok", diffDays, due };
+    }
+
+    function render() {
+      const enriched = state.items.map(it => ({ ...it, st: getStatus(it) }))
+        .sort((a, b) => a.st.diffDays - b.st.diffDays);
+
+      el("kpiLate").textContent = enriched.filter(x => x.st.code === "late").length;
+      el("kpiSoon").textContent = enriched.filter(x => x.st.code === "soon").length;
+      el("kpiOk").textContent = enriched.filter(x => x.st.code === "ok").length;
+
+      const filterDefs = [
+        ["all", "Tous"],
+        ["todo", "À faire"],
+        ["Maison", "Maison"],
+        ["Auto", "Auto"],
+        ["Tech", "Tech"]
+      ];
+      el("filters").innerHTML = filterDefs.map(([k, lbl]) =>
+        `<button class="chip ${state.filter === k ? "active" : ""}" onclick="setFilter('${k}')">${lbl}</button>`
+      ).join("");
+
+      const visible = enriched.filter(x => {
+        if (state.filter === "all") return true;
+        if (state.filter === "todo") return x.st.code !== "ok";
+        return x.cat === state.filter;
+      });
+
+      el("list").innerHTML = visible.length ? visible.map(x => `
+        <div class="item">
+          <div class="item-top">
+            <div>
+              <div class="title">${x.name}</div>
+              <div class="muted">${x.cat} · Tous les ${x.months} mois</div>
+            </div>
+            <span class="badge ${x.st.cls}">${x.st.label}</span>
+          </div>
+          <div class="meta">Dernier : ${x.lastDone} · Échéance : ${x.st.due.toISOString().slice(0, 10)}${x.note ? ` · ${x.note}` : ""}</div>
+          <div class="actions">
+            <button class="ok" onclick="markDone('${x.id}')">Fait aujourd'hui</button>
+            <button class="ghost" onclick="snooze7('${x.id}')">+7 jours</button>
+            <button class="danger" onclick="removeItem('${x.id}')">Supprimer</button>
+          </div>
+        </div>
+      `).join("") : `<div class="muted">Aucun élément dans ce filtre.</div>`;
+
+      el("log").innerHTML = state.log.length
+        ? state.log.slice(-6).reverse().map(l => `<div>• ${l}</div>`).join("")
+        : "Aucune validation enregistrée.";
+    }
+
+    window.setFilter = (f) => { state.filter = f; save(); };
+    window.markDone = (id) => {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      const d = todayISO();
+      it.lastDone = d;
+      state.log.push(`${d} — ${it.name}`);
+      save();
+      toast("Validé pour aujourd'hui.");
+    };
+    window.snooze7 = (id) => {
+      const it = state.items.find(x => x.id === id);
+      if (!it) return;
+      const cur = new Date((it.lastDone || todayISO()) + "T12:00:00");
+      cur.setDate(cur.getDate() + 7);
+      it.lastDone = cur.toISOString().slice(0, 10);
+      save();
+      toast("Reporté de 7 jours.");
+    };
+    window.removeItem = (id) => {
+      state.items = state.items.filter(x => x.id !== id);
+      save();
+    };
+
+    el("addBtn").addEventListener("click", () => {
+      const name = el("name").value.trim();
+      if (!name) return;
+      state.items.push({
+        id: String(Date.now()) + Math.random().toString(36).slice(2, 6),
+        name,
+        cat: el("cat").value,
+        months: Math.max(1, parseInt(el("months").value || 6, 10)),
+        lastDone: todayISO(),
+        note: el("note").value.trim()
+      });
+      el("name").value = "";
+      el("note").value = "";
+      save();
+      toast("Rappel ajouté.");
+    });
+
+    el("clearLogBtn").addEventListener("click", () => { state.log = []; save(); });
+
+    el("copyBtn").addEventListener("click", async () => {
+      const lines = ["Suivi d'entretien"];
+      state.items.forEach(it => {
+        const st = getStatus(it);
+        lines.push(`- [${st.label}] ${it.name} (${it.cat}, échéance ${st.due.toISOString().slice(0, 10)})`);
+      });
+      try { await navigator.clipboard.writeText(lines.join("\n")); toast("État copié."); }
+      catch { toast("Copie auto bloquée."); }
+    });
+
+    el("exportBtn").addEventListener("click", () => {
+      const blob = new Blob([JSON.stringify(state, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement("a");
+      a.href = url; a.download = "suivi-entretien.json"; a.click();
+      URL.revokeObjectURL(url);
+      toast("Export JSON téléchargé.");
+    });
+
+    el("importBtn").addEventListener("click", () => el("fileInput").click());
+    el("fileInput").addEventListener("change", async (e) => {
+      const file = e.target.files?.[0];
+      if (!file) return;
+      try {
+        const parsed = JSON.parse(await file.text());
+        if (Array.isArray(parsed.items)) {
+          state = { ...DEFAULTS, ...parsed };
+          save();
+          toast("Données importées.");
+        }
+      } catch { toast("Fichier JSON invalide."); }
+      e.target.value = "";
+    });
+
+    render();
+  </script>
+</body>
+</html>
